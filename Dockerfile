@@ -18,6 +18,7 @@ ENV LD_LIBRARY_PATH=/usr/local/nvidia/lib64:/usr/local/cuda/lib64:$LD_LIBRARY_PA
 
 # Avoid PEP 668 issues on newer Ubuntu/Debian images if system Python is used
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
+
 # ---------------------------------------------------------------------------
 # 1) Python di sistema: PyTorch 2.6 (CUDA 12.4) + Transformers v5
 #    -> PaddleOCR-VL 1.5 + PP-DocLayoutV3 (paddle_vl15_hf.py)
@@ -44,6 +45,8 @@ RUN (python3 -m pip --version || (apt-get update && apt-get install -y --no-inst
 #    --system-site-packages riusa torch/torchvision/pillow/nvidia-ml-py/codecarbon
 #    del sistema; nel venv viene installato solo ciò che cambia.
 #    Uso:  python-unlimited unlimited_ocr_hf.py ...
+#      (python-unlimited è uno script wrapper, non un symlink: con un symlink in
+#       /usr/local/bin Python non trova pyvenv.cfg e parte come Python di sistema)
 #      oppure  source /opt/venv_unlimited/bin/activate
 #    In Jupyter: kernel "Python (Unlimited-OCR)".
 # ---------------------------------------------------------------------------
@@ -59,8 +62,9 @@ RUN python3 -m venv --system-site-packages /opt/venv_unlimited && \
         ipykernel && \
     /opt/venv_unlimited/bin/python -m ipykernel install --prefix=/usr/local \
         --name unlimited-ocr --display-name "Python (Unlimited-OCR)" && \
-    ln -s /opt/venv_unlimited/bin/python /usr/local/bin/python-unlimited && \
-    /opt/venv_unlimited/bin/python -c "import transformers; assert transformers.__version__ == '4.57.1', transformers.__version__" && \
+    printf '#!/bin/sh\nexec /opt/venv_unlimited/bin/python "$@"\n' > /usr/local/bin/python-unlimited && \
+    chmod +x /usr/local/bin/python-unlimited && \
+    python-unlimited -c "import transformers; assert transformers.__version__ == '4.57.1', transformers.__version__" && \
     chown -R jovyan /opt/venv_unlimited
 
 ## --------------------------- ##
