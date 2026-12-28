@@ -18,7 +18,6 @@ ENV LD_LIBRARY_PATH=/usr/local/nvidia/lib64:/usr/local/cuda/lib64:$LD_LIBRARY_PA
 
 # Avoid PEP 668 issues on newer Ubuntu/Debian images if system Python is used
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
-
 # ---------------------------------------------------------------------------
 # 1) Python di sistema: PyTorch 2.6 (CUDA 12.4) + Transformers v5
 #    -> PaddleOCR-VL 1.5 + PP-DocLayoutV3 (paddle_vl15_hf.py)
