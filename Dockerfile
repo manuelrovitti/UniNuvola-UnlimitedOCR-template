@@ -5,6 +5,13 @@ USER root
 
 ## -- ADD YOUR CODE HERE !! -- ##
 
+# Immagine per Unlimited-OCR (baidu/Unlimited-OCR) con Hugging Face transformers.
+# Il codice remoto del modello richiede transformers 4.x (usa is_torch_fx_available,
+# rimosso in transformers 5): l'intera immagine usa transformers==4.57.1 (versione
+# testata nel model card).
+# NB: PaddleOCR-VL 1.5 / PP-DocLayoutV3 (paddle_vl15_hf.py) richiedono transformers>=5
+#     e NON funzionano in questa immagine.
+
 # System utilities
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
@@ -19,11 +26,9 @@ ENV LD_LIBRARY_PATH=/usr/local/nvidia/lib64:/usr/local/cuda/lib64:$LD_LIBRARY_PA
 # Avoid PEP 668 issues on newer Ubuntu/Debian images if system Python is used
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
 
-# ---------------------------------------------------------------------------
-# 1) Python di sistema: PyTorch 2.6 (CUDA 12.4) + Transformers v5
-#    -> PaddleOCR-VL 1.5 + PP-DocLayoutV3 (paddle_vl15_hf.py)
-#    + metriche di consumo (nvidia-ml-py, codecarbon)
-# ---------------------------------------------------------------------------
+# PyTorch 2.6 (CUDA 12.4, come il template) + Transformers 4.57.1
+# + dipendenze del codice remoto di Unlimited-OCR (addict, easydict, einops, matplotlib, psutil)
+# + metriche di consumo (nvidia-ml-py, codecarbon)
 RUN (python3 -m pip --version || (apt-get update && apt-get install -y --no-install-recommends python3-pip && rm -rf /var/lib/apt/lists/*)) && \
     python3 -m pip install --no-cache-dir --upgrade pip && \
     python3 -m pip install --no-cache-dir \
@@ -31,41 +36,18 @@ RUN (python3 -m pip --version || (apt-get update && apt-get install -y --no-inst
         torchvision==0.21.0 \
         --index-url https://download.pytorch.org/whl/cu124 && \
     python3 -m pip install --no-cache-dir \
-        "transformers>=5.23.0" \
+        "transformers==4.57.1" \
         accelerate \
         pillow \
         safetensors \
         einops \
-        nvidia-ml-py \
-        codecarbon
-
-# ---------------------------------------------------------------------------
-# 2) Venv per Unlimited-OCR (baidu/Unlimited-OCR): il codice remoto del modello
-#    richiede transformers 4.x (usa is_torch_fx_available, rimosso in v5).
-#    --system-site-packages riusa torch/torchvision/pillow/nvidia-ml-py/codecarbon
-#    del sistema; nel venv viene installato solo ciò che cambia.
-#    Uso:  python-unlimited unlimited_ocr_hf.py ...
-#      (python-unlimited è uno script wrapper, non un symlink: con un symlink in
-#       /usr/local/bin Python non trova pyvenv.cfg e parte come Python di sistema)
-#      oppure  source /opt/venv_unlimited/bin/activate
-#    In Jupyter: kernel "Python (Unlimited-OCR)".
-# ---------------------------------------------------------------------------
-RUN python3 -m venv --system-site-packages /opt/venv_unlimited && \
-    /opt/venv_unlimited/bin/pip install --no-cache-dir --upgrade pip && \
-    /opt/venv_unlimited/bin/pip install --no-cache-dir \
-        "transformers==4.57.1" \
         addict \
         easydict \
-        einops \
         matplotlib \
         psutil \
-        ipykernel && \
-    /opt/venv_unlimited/bin/python -m ipykernel install --prefix=/usr/local \
-        --name unlimited-ocr --display-name "Python (Unlimited-OCR)" && \
-    printf '#!/bin/sh\nexec /opt/venv_unlimited/bin/python "$@"\n' > /usr/local/bin/python-unlimited && \
-    chmod +x /usr/local/bin/python-unlimited && \
-    python-unlimited -c "import transformers; assert transformers.__version__ == '4.57.1', transformers.__version__" && \
-    chown -R jovyan /opt/venv_unlimited
+        nvidia-ml-py \
+        codecarbon && \
+    python3 -c "import transformers, torch; assert transformers.__version__ == '4.57.1', transformers.__version__; print('transformers', transformers.__version__, '| torch', torch.__version__)"
 
 ## --------------------------- ##
 
